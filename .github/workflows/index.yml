@@ -1,0 +1,42 @@
+name: index
+
+on:
+  push:
+    branches: [main]
+    paths: ["akgur/**", "tools/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: index
+  cancel-in-progress: true
+
+jobs:
+  index:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build index.json
+        run: python tools/build_index.py index --out index.json
+
+      - name: Publish to the index branch
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          mkdir out
+          cp index.json out/
+          cd out
+          git init -q -b index
+          git config user.name "akgur-bot"
+          git config user.email "akgur-bot@users.noreply.github.com"
+          git add index.json
+          git commit -q -m "index: ${GITHUB_SHA}"
+          git push -f "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" index
