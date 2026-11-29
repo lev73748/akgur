@@ -1,0 +1,17 @@
+# Copy this file to akgur/<name>/main.toml and fill it in.
+# Full description of every field: SPEC.md
+
+name        = "mytool"                  # must equal the directory name
+version     = "1.0.0"
+description = "One line about the package"
+maintainer  = "@your-github-login"      # must be the author of the pull request
+homepage    = "https://github.com/you/mytool"
+license     = "MIT"
+depends     = ["libc++"]                # optional, dpkg syntax
+# yanked    = true                      # uncomment to stop installs of this package
+
+# One table per architecture: aarch64, arm, x86_64, i686 (or a single "all").
+[aarch64]
+url    = "https://github.com/you/mytool/releases/download/1.0.0/mytool-aarch64.akg"
+sha256 = "0000000000000000000000000000000000000000000000000000000000000000"
+size   = 123456
