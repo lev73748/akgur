@@ -1,0 +1,9 @@
+name = "netfetch"
+version = "0.1.0"
+description = "Fastfetch for your network — public IP, DNS, ping and speed in one colorful terminal output. Rust, single binary, Termux-friendly."
+maintainer = "@lev73748"
+
+[aarch64]
+url    = "https://github.com/lev73748/test-package-akgur/releases/download/0.1.0/netfetch-aarch64.akg"
+sha256 = "7806e8e2ca69878f45966da9fe565875c7822844c3922e19e9cf25745fa8f0bc"
+size   = 1757548
