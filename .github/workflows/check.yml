@@ -1,0 +1,41 @@
+name: check
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install zstandard
+        run: pip install zstandard
+
+      - name: List changed files
+        env:
+          BASE: ${{ github.base_ref }}
+        run: |
+          git diff --name-only "origin/${BASE}...HEAD" > changed.txt
+          echo "Changed files:"
+          cat changed.txt
+
+      - name: Check the package
+        env:
+          BASE: ${{ github.base_ref }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+        run: |
+          python tools/build_index.py check-pr \
+            --base "origin/${BASE}" \
+            --author "${AUTHOR}" \
+            --changed changed.txt
