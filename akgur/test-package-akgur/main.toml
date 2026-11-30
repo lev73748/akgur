@@ -6,3 +6,4 @@ license = "MIT"
 
 [source]
 url = "https://github.com/lev73748/test-package-akgur"
+refs = "v1.0.0"
