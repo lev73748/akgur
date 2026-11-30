@@ -1,6 +1,6 @@
 
 name = "test-package-akgur"
-version = "1.0.0"
+version = "1.0.1"
 description = "Simple C system test program for akgur"
 maintainer = "@lev73748"
 license = "MIT"
