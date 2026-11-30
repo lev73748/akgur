@@ -1,9 +1,14 @@
+
 name = "test-package-akgur"
 version = "1.0.0"
 description = "Simple C system test program for akgur"
 maintainer = "@lev73748"
 license = "MIT"
 
-[source]
-url = "https://github.com/lev73748/test-package-akgur"
-refs = "v1.0.0"
+[build]
+type = "custom"
+source = "git+https://github.com/lev73748/test-package-akgur"
+commands = [
+    "mkdir -p \"$AKG_DESTDIR/usr/bin\"",
+    "gcc -O2 -Wall -Wextra main.c -o \"$AKG_DESTDIR/usr/bin/test-package-akgur\""
+]
