@@ -4,7 +4,8 @@ description = "Simple C system test program for akgur"
 maintainer = "@lev73748"
 license = "MIT"
 
-[aarch64]
-url = "https://github.com/lev73748/test-package-akgur/releases/download/v1.0.0/test-package-akgur.akg"
-sha256 = "d99e153ea5a8711f40c0ac2ede1f2299283b0ace70038cc10420ea5d3aa8a3cc"
-size = 2621
+[source]
+url = "https://github.com/lev73748/test-package-akgur"
+ref = "1.0.0"
+
+
