@@ -28,15 +28,21 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PKG_DIR = os.path.join(ROOT, "akgur")
 
 ARCHES = ("aarch64", "arm", "x86_64", "i686", "all")
+BUILD_ARCHES = ("aarch64", "arm", "x86_64", "i686")
 TRIGGERS = ("preinst", "postinst", "prerm", "postrm")
 TOP_DIRS = {"bin", "etc", "include", "lib", "libexec", "opt", "sbin", "share", "var", "scripts"}
-MAIN_KEYS = {"name", "version", "description", "homepage", "license", "maintainer", "depends", "yanked", "build", "prebuilt", *ARCHES}
+MAIN_KEYS = {"name", "version", "description", "homepage", "license", "maintainer", "depends", "yanked", "build", *ARCHES}
 AKG_KEYS = {"name", "version", "arch", "description", "depends", "conffiles", "triggers"}
+TABLE_KEYS = {"url", "sha256", "size", "version"}
+BUILD_KEYS = {"type", "source", "sha256", "git", "ref", "arches", "build_depends", "configure_args",
+              "prepare", "commands", "post_install", "env", "conffiles", "strip"}
+BUILD_TYPES = ("autotools", "make", "cmake", "meson", "rust", "go", "python", "custom")
+LOCAL_SKIP = {"main.toml", "patches", "triggers"}
 
 NAME_RE = re.compile(r"^[a-z0-9][a-z0-9+.\-]{0,63}$")
 VERSION_RE = re.compile(r"^[0-9][A-Za-z0-9.+~:\-]*$")
 SHA_RE = re.compile(r"^[0-9a-f]{64}$")
-URL_RE = re.compile(r"^https://github\.com/[A-Za-z0-9_.\-]+/[A-Za-z0-9_.\-]+/releases/download/\S+$")
+URL_RE = re.compile(r"^https://[A-Za-z0-9.\-]+(:[0-9]+)?/\S+$")
 MAINT_RE = re.compile(r"^@[A-Za-z0-9\-]+$")
 
 MAX_ARCHIVE = 200 * 1024 * 1024
@@ -86,6 +92,102 @@ def is_str(v):
     return isinstance(v, str)
 
 
+def is_str_list(v):
+    return isinstance(v, list) and all(is_str(x) and x.strip() for x in v)
+
+
+def is_script(v):
+    return is_str(v) or is_str_list(v)
+
+
+def current_arches(d):
+    """Architecture tables that describe the current version. A table without
+    'version' is a hand-written prebuilt file and always counts."""
+    out = []
+    for a in ARCHES:
+        t = d.get(a)
+        if isinstance(t, dict) and t.get("version", d.get("version")) == d.get("version"):
+            out.append(a)
+    return out
+
+
+def check_pkg_dir(name):
+    """Checks patches/ and triggers/ next to main.toml. Returns (errors, trigger scripts)."""
+    errs, shown = [], {}
+    base = os.path.join(PKG_DIR, name)
+    tdir = os.path.join(base, "triggers")
+    if os.path.isdir(tdir):
+        for fn in sorted(os.listdir(tdir)):
+            p = os.path.join(tdir, fn)
+            ext = fn.rsplit(".", 1)[-1] if "." in fn else ""
+            if not os.path.isfile(p) or ext not in TRIGGERS:
+                errs.append(f"triggers/{fn}: must be a file named <anything>.{{{','.join(TRIGGERS)}}}")
+            elif os.path.getsize(p) > MAX_SCRIPT:
+                errs.append(f"triggers/{fn}: larger than 256 KiB")
+            else:
+                with open(p, "rb") as f:
+                    shown[f"triggers/{fn}"] = f.read().decode("utf-8", "replace")
+    pdir = os.path.join(base, "patches")
+    if os.path.isdir(pdir):
+        for fn in sorted(os.listdir(pdir)):
+            if not fn.endswith((".patch", ".diff")):
+                errs.append(f"patches/{fn}: only *.patch and *.diff files are allowed")
+    return errs, shown
+
+
+def has_local_sources(name):
+    base = os.path.join(PKG_DIR, name)
+    return any(e not in LOCAL_SKIP for e in os.listdir(base))
+
+
+def validate_build(name, build):
+    errs = []
+    if not isinstance(build, dict):
+        return ["[build] must be a table"]
+    for k in build:
+        if k not in BUILD_KEYS:
+            errs.append(f"[build] unknown key '{k}'")
+    kind = build.get("type", "custom")
+    if kind not in BUILD_TYPES:
+        errs.append(f"[build].type must be one of: {', '.join(BUILD_TYPES)}")
+    src, git = build.get("source"), build.get("git")
+    if src is not None and git is not None:
+        errs.append("[build]: use either source or git, not both")
+    if src is not None and (not is_str(src) or not URL_RE.match(src)):
+        errs.append("[build].source must be an https:// archive URL")
+    if git is not None and (not is_str(git) or not URL_RE.match(git)):
+        errs.append("[build].git must be an https:// repository URL")
+    if "ref" in build and (git is None or not is_str(build["ref"]) or not build["ref"]):
+        errs.append("[build].ref needs [build].git and must be a string")
+    if "sha256" in build and (src is None or not is_str(build["sha256"]) or not SHA_RE.match(build["sha256"])):
+        errs.append("[build].sha256 needs [build].source and must be 64 lowercase hex characters")
+    if src is None and git is None and not has_local_sources(name):
+        errs.append("[build] has no sources: set source or git, or put the sources next to main.toml")
+    arches = build.get("arches")
+    if arches is not None:
+        if not is_str_list(arches) or not arches or len(set(arches)) != len(arches):
+            errs.append("[build].arches must be a non-empty list without repeats")
+        elif arches != ["all"] and not all(a in BUILD_ARCHES for a in arches):
+            errs.append('[build].arches: aarch64, arm, i686, x86_64, or just ["all"]')
+    for k in ("build_depends", "configure_args", "conffiles"):
+        if k in build and not (isinstance(build[k], list) and all(is_str(x) for x in build[k])):
+            errs.append(f"[build].{k} must be an array of strings")
+    for c in build.get("conffiles", []) if isinstance(build.get("conffiles"), list) else []:
+        if is_str(c) and (c.startswith("/") or ".." in c.split("/")):
+            errs.append(f"[build].conffiles: '{c}' must be relative to $PREFIX")
+    for k in ("prepare", "commands", "post_install"):
+        if k in build and not is_script(build[k]):
+            errs.append(f"[build].{k} must be a string or an array of strings")
+    if kind == "custom" and not build.get("commands"):
+        errs.append('[build]: type = "custom" needs commands')
+    env = build.get("env")
+    if env is not None and (not isinstance(env, dict) or not all(is_str(k) and is_str(v) for k, v in env.items())):
+        errs.append("[build.env] must be a table of string values")
+    if "strip" in build and not isinstance(build["strip"], bool):
+        errs.append("[build].strip must be true or false")
+    return errs
+
+
 def validate_main(name, d):
     errs = []
     if not NAME_RE.match(name):
@@ -111,7 +213,7 @@ def validate_main(name, d):
     if lic is not None and (not is_str(lic) or not lic or len(lic) > 64):
         errs.append("license must be a short string")
     dep = d.get("depends")
-    if dep is not None and (not isinstance(dep, list) or not all(is_str(x) and x.strip() for x in dep)):
+    if dep is not None and not is_str_list(dep):
         errs.append("depends must be a list of non-empty strings")
     ya = d.get("yanked")
     if ya is not None and not isinstance(ya, bool):
@@ -119,38 +221,13 @@ def validate_main(name, d):
 
     build = d.get("build")
     if build is not None:
-        if not isinstance(build, dict):
-            errs.append("[build] must be a table")
-        else:
-            allowed_build = {"type", "source", "commands", "env"}
-            for k in build:
-                if k not in allowed_build:
-                    errs.append(f"[build] unknown key '{k}'")
-            if build.get("type", "custom") not in ("rust", "cmake", "make", "go", "python", "custom", "prebuilt"):
-                errs.append("[build].type must be rust, cmake, make, go, python, custom or prebuilt")
-            source = build.get("source")
-            if source is not None and (not is_str(source) or not (source.startswith("https://") or source.startswith("git+https://"))):
-                errs.append("[build].source must be an HTTPS archive URL or git+https:// URL")
-            commands = build.get("commands")
-            if commands is not None and (not isinstance(commands, list) or not all(is_str(x) and x.strip() for x in commands)):
-                errs.append("[build].commands must be an array of non-empty strings")
-            env = build.get("env")
-            if env is not None and (not isinstance(env, dict) or not all(is_str(k) and is_str(v) for k, v in env.items())):
-                errs.append("[build].env must be a table of string values")
-
-    prebuilt = d.get("prebuilt", {})
-    if not isinstance(prebuilt, dict):
-        errs.append("[prebuilt] must be a table")
-        prebuilt = {}
-    for a, url in prebuilt.items():
-        if a not in ARCHES[:-1]:
-            errs.append(f"[prebuilt] unknown architecture '{a}'")
-        if not is_str(url) or not URL_RE.match(url):
-            errs.append(f"[prebuilt].{a} must be an HTTPS URL")
+        errs.extend(validate_build(name, build))
+    if os.path.isdir(os.path.join(PKG_DIR, name)):
+        errs.extend(check_pkg_dir(name)[0])
 
     arches = [a for a in ARCHES if a in d]
-    if not arches and build is None and not prebuilt:
-        errs.append("define [build], [prebuilt], or an architecture table")
+    if not arches and build is None:
+        errs.append("define [build] or at least one architecture table")
     if "all" in arches and len(arches) > 1:
         errs.append("[all] cannot be combined with other architectures")
     for a in arches:
@@ -159,15 +236,18 @@ def validate_main(name, d):
             errs.append(f"[{a}] must be a table")
             continue
         for k in t:
-            if k not in ("url", "sha256", "size"):
+            if k not in TABLE_KEYS:
                 errs.append(f"[{a}] unknown key '{k}'")
         if not is_str(t.get("url")) or not URL_RE.match(t["url"]):
-            errs.append(f"[{a}] url must be an HTTPS URL")
+            errs.append(f"[{a}] url must be an https:// URL")
         if not is_str(t.get("sha256")) or not SHA_RE.match(t["sha256"]):
             errs.append(f"[{a}] sha256 must be 64 lowercase hex characters")
         sz = t.get("size")
         if not isinstance(sz, int) or isinstance(sz, bool) or not (0 < sz <= MAX_ARCHIVE):
             errs.append(f"[{a}] size must be an integer from 1 to {MAX_ARCHIVE}")
+        tv = t.get("version")
+        if tv is not None and (not is_str(tv) or not VERSION_RE.match(tv)):
+            errs.append(f"[{a}] version is malformed")
     return errs
 
 
@@ -326,10 +406,15 @@ def check_files(name, d, download):
     errs = validate_main(name, d)
     if errs or not download:
         return errs
+    show_scripts(name, "source", check_pkg_dir(name)[1])
+    current = current_arches(d)
     for a in ARCHES:
         if a not in d:
             continue
         t = d[a]
+        if a not in current:
+            print(f"note {name} [{a}] is for version {t.get('version')}, CI will build {d['version']}")
+            continue
         tmp = tempfile.mkdtemp(prefix="akgur-")
         dst = os.path.join(tmp, "pkg.akg")
         try:
@@ -347,24 +432,22 @@ def check_files(name, d, download):
         errs.extend(f"[{a}] {x}" for x in e2)
         show_scripts(name, a, shown)
         print(f"ok  {name} [{a}] {size} bytes, scripts: {len(shown)}")
+    if "build" in d and not current:
+        print(f"note {name}: nothing built yet, CI builds it after the merge")
     return errs
 
 
 # ------------------------------------------------------------------ commands
 
 
-def entry(d):
+def entry(d, arches):
     e = {"version": d["version"], "description": d["description"]}
     for k in ("homepage", "license", "maintainer"):
         if k in d:
             e[k] = d[k]
     e["depends"] = list(d.get("depends", []))
     e["yanked"] = bool(d.get("yanked", False))
-    e["arch"] = {a: {"url": d[a]["url"], "sha256": d[a]["sha256"], "size": d[a]["size"]} for a in ARCHES if a in d}
-    if "build" in d:
-        e["build"] = {"type": d["build"].get("type", "custom")}
-    if "prebuilt" in d:
-        e["prebuilt"] = dict(d["prebuilt"])
+    e["arch"] = {a: {"url": d[a]["url"], "sha256": d[a]["sha256"], "size": d[a]["size"]} for a in arches}
     return e
 
 
@@ -380,7 +463,11 @@ def cmd_index(a):
             for e in errs:
                 report(e, f"akgur/{name}/main.toml")
             continue
-        packages[name] = entry(d)
+        arches = current_arches(d)
+        if not arches:
+            print(f"skip {name}: nothing built for {d['version']} yet")
+            continue
+        packages[name] = entry(d, arches)
     if bad:
         return 1
     out = {
@@ -431,7 +518,7 @@ def cmd_check_pr(a):
     owner = author in OWNERS
     names, others = [], []
     for c in changed:
-        m = re.fullmatch(r"akgur/([^/]+)/main\.toml", c)
+        m = re.match(r"akgur/([^/]+)/", c)
         if m:
             if m.group(1) not in names:
                 names.append(m.group(1))
@@ -440,7 +527,7 @@ def cmd_check_pr(a):
     errs = []
     if not owner:
         if others:
-            errs.append("contributors may only change akgur/<name>/main.toml; also changed: " + ", ".join(others))
+            errs.append("contributors may only change files under akgur/<name>/; also changed: " + ", ".join(others))
         if len(names) > 1:
             errs.append("one package per pull request (changed: " + ", ".join(names) + ")")
         if not names and not others:
