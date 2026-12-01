@@ -1,17 +1,45 @@
-# Copy this file to akgur/<name>/main.toml and fill it in.
-# Full description of every field: SPEC.md
+# akgur/<name>/main.toml - full description in SPEC.md
+name        = "mytool"                          # equal to the folder name
+version     = "1.2.0"
+description = "One line, up to 200 characters"
+maintainer  = "@your-github-login"              # must be the pull request author
+homepage    = "https://github.com/you/mytool"   # optional
+license     = "MIT"                             # optional
+depends     = []                                # runtime dependencies, dpkg syntax
 
-name        = "mytool"                  # must equal the directory name
-version     = "1.0.0"
-description = "One line about the package"
-maintainer  = "@your-github-login"      # must be the author of the pull request
-homepage    = "https://github.com/you/mytool"
-license     = "MIT"
-depends     = ["libc++"]                # optional, dpkg syntax
-# yanked    = true                      # uncomment to stop installs of this package
-
-# One table per architecture: aarch64, arm, x86_64, i686 (or a single "all").
-[aarch64]
-url    = "https://github.com/you/mytool/releases/download/1.0.0/mytool-aarch64.akg"
+# ---------------------------------------------------------------------------
+# Way 1: CI builds the package for aarch64, arm, i686 and x86_64 (like TUR).
+# Pick ONE source, or none when the sources lie next to this file (or in src/).
+# {version} and {name} are replaced.
+[build]
+type   = "rust"   # autotools, make, cmake, meson, rust, go, python, custom
+source = "https://github.com/you/mytool/archive/refs/tags/v{version}.tar.gz"
 sha256 = "0000000000000000000000000000000000000000000000000000000000000000"
-size   = 123456
+# git = "https://github.com/you/mytool"
+# ref = "v{version}"
+
+# arches         = ["aarch64", "arm", "i686", "x86_64"]   # or ["all"] for scripts/data
+# build_depends  = ["openssl", "pkg-config"]              # Termux packages needed to build
+# configure_args = ["--features", "tls"]                 # added to the default commands
+# prepare        = ["cargo fetch"]                        # runs before the build
+# commands       = ["make", "make install DESTDIR=$AKG_DESTDIR"]   # replaces the defaults
+# post_install   = ["install -Dm644 README.md \"$AKG_PKGDIR/share/doc/mytool/README.md\""]
+# conffiles      = ["etc/mytool.conf"]
+# strip          = true
+
+# [build.env]
+# CARGO_PROFILE_RELEASE_LTO = "true"
+
+# Next to this file (all optional):
+#   patches/*.patch        applied with patch -p1 before the build
+#   triggers/x.postinst    trigger scripts (preinst, postinst, prerm, postrm)
+#   src/ or any files      the sources, when neither source nor git is set
+
+# ---------------------------------------------------------------------------
+# Way 2: ready .akg files hosted anywhere over https. An architecture table
+# means "already built, do not build it". For [build] packages CI writes these
+# tables itself (with a version key).
+# [aarch64]
+# url    = "https://example.org/mytool-1.2.0-aarch64.akg"
+# sha256 = "64 lowercase hex characters"
+# size   = 123456
