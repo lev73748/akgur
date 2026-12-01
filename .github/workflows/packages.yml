@@ -21,6 +21,7 @@ on:
 
 permissions:
   contents: write
+  actions: write
 
 concurrency:
   group: packages-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.run_id }}
@@ -179,3 +180,4 @@ jobs:
           git add akgur/
           git commit -m "ci: update prebuilt arch tables [skip ci]"
           git push
+          gh workflow run index.yml --ref main

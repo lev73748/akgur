@@ -54,7 +54,10 @@ def update_main(entry, url):
     with open(path) as f:
         text = f.read()
 
-    text = SECTION_RE.sub("\n", text)
+    section_re = re.compile(
+        rf"\n\[{re.escape(arch)}\]\s*\n(?:[^\[]*\n)*"
+    )
+    text = section_re.sub("\\n", text)
     if not text.endswith("\n"):
         text += "\n"
     text += (
