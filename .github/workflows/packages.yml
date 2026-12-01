@@ -55,22 +55,30 @@ jobs:
           BEFORE: ${{ github.event.before }}
         run: |
           set -euo pipefail
+
           if [ "$EVENT" = "workflow_dispatch" ] && [ -n "$MANUAL" ]; then
             printf '%s\n' $MANUAL | tr ' ' '\n' > pkgs.txt
-          elif [ "$EVENT" = "pull_request" ]; then
-            git fetch origin "${BASE_REF:-main}" 2>/dev/null || true
-            BASE="$(git merge-base "origin/${BASE_REF:-main}" HEAD)"
-            git diff --name-only "$BASE" HEAD \
-              | grep '^akgur/.*/main.toml$' | cut -d/ -f2 | sort -u > pkgs.txt || true
           else
-            if [ -n "${BEFORE:-}" ] && [ "$BEFORE" != "0000000000000000000000000000000000000000" ] && git cat-file -e "$BEFORE" 2>/dev/null; then
+            if [ "$EVENT" = "pull_request" ]; then
+              git fetch origin "${BASE_REF:-main}" 2>/dev/null || true
+              BASE="$(git merge-base "origin/${BASE_REF:-main}" HEAD)"
+              OLD="$BASE"
+            elif [ -n "${BEFORE:-}" ] && [ "$BEFORE" != "000000000000000000000000000000000000000000" ] && git cat-file -e "$BEFORE" 2>/dev/null; then
               OLD="$BEFORE"
             else
               OLD="HEAD~1"
             fi
-            git diff --name-only "$OLD" HEAD \
-              | grep '^akgur/.*/main.toml$' | cut -d/ -f2 | sort -u > pkgs.txt || true
+
+            CHANGED="$(git diff --name-only "$OLD" HEAD)"
+            if echo "$CHANGED" | grep -qE '^(scripts/|\.github/workflows/)'; then
+              find akgur -mindepth 2 -maxdepth 2 -name main.toml -printf '%h\n' \
+                | sed 's#^akgur/##' | sort -u > pkgs.txt
+            else
+              echo "$CHANGED" | grep '^akgur/.*/main.toml$' \
+                | cut -d/ -f2 | sort -u > pkgs.txt || true
+            fi
           fi
+
           : > build-pkgs.txt
           while read -r p; do
             [ -z "$p" ] && continue
@@ -81,8 +89,9 @@ jobs:
               echo "skip $p: no [build]"
             fi
           done < pkgs.txt
-          echo "Packages to build: $(tr '\n' ' ' < build-pkgs.txt)"
 
+          echo "Packages to build: $(tr '\n' ' ' < build-pkgs.txt)"
+          [ -s build-pkgs.txt ] || echo "::warning::No packages selected"
       - name: Build in termux-docker
         env:
           IMAGE: ${{ matrix.image }}
