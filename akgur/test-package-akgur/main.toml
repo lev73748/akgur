@@ -17,26 +17,26 @@ commands = [
 
 
 
-[x86_64]
-url     = "https://github.com/lev73748/akgur/releases/download/test-package-akgur-1.0.2/test-package-akgur-1.0.2-x86_64.akg"
-sha256  = "6a0b6261bd5844118b6bc81947f73f37ef0302530f6f6bea2b0ae1f415b83c7c"
-size    = 1621
-version = "1.0.2"
-
 [aarch64]
 url     = "https://github.com/lev73748/akgur/releases/download/test-package-akgur-1.0.2/test-package-akgur-1.0.2-aarch64.akg"
-sha256  = "759c4ee5f03da50373f8d4f49602c6f2a9b9677827c26bd92cf6883103f0be54"
-size    = 1701
+sha256  = "bc9af35c0b2a038ad0bec9d4997999b4a2f54a378b6b75a1498e43620126248c"
+size    = 1696
 version = "1.0.2"
 
 [arm]
 url     = "https://github.com/lev73748/akgur/releases/download/test-package-akgur-1.0.2/test-package-akgur-1.0.2-arm.akg"
-sha256  = "8054a6c5539bcaa0aff023b3472130b055959cba9380d0c28a071d282ceda242"
-size    = 1561
+sha256  = "12dfb5108ee346837d62e1274d0cc24513d1255136c80a8342cc3b037518213a"
+size    = 1562
 version = "1.0.2"
 
 [i686]
 url     = "https://github.com/lev73748/akgur/releases/download/test-package-akgur-1.0.2/test-package-akgur-1.0.2-i686.akg"
-sha256  = "0cfa0f2d2e294473847095da25bde2c29b97dcf4d84194619ad4942c389e7972"
-size    = 1622
+sha256  = "278e41d4fd8f1079e85ee058fe1f517b61158b63d9251dc7a65eb20fc40fd730"
+size    = 1624
+version = "1.0.2"
+
+[x86_64]
+url     = "https://github.com/lev73748/akgur/releases/download/test-package-akgur-1.0.2/test-package-akgur-1.0.2-x86_64.akg"
+sha256  = "2ad42c07f9516cbe76f3a50fa84d197ba6d5f806c95e03acef38c21bb6759d55"
+size    = 1621
 version = "1.0.2"
