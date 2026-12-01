@@ -1,0 +1,11 @@
+name = "passgen"
+version = "0.1.0"
+description = "Fast CLI password generator with syntax highlighting for Termux"
+maintainer = "@lev73748"
+license = "MIT"
+depends = []
+
+[build]
+type = "rust"
+strip = true
+
