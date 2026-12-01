@@ -5,8 +5,8 @@ maintainer = "@lev73748"
 license = "MIT"
 depends = []
 
-[sources]
-path = "."
+# [sources]
+# path = "."
 
 [build]
 type = "rust"
