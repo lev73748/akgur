@@ -13,3 +13,12 @@ commands = [
     'mkdir -p "$AKG_PKGDIR/bin"',
     'cc -O2 -Wall -Wextra main.c -o "$AKG_PKGDIR/bin/test-package-akgur"'
 ]
+
+
+
+
+[x86_64]
+url     = "https://github.com/lev73748/akgur/releases/download/test-package-akgur-1.0.2/test-package-akgur-1.0.2-x86_64.akg"
+sha256  = "6a0b6261bd5844118b6bc81947f73f37ef0302530f6f6bea2b0ae1f415b83c7c"
+size    = 1621
+version = "1.0.2"
