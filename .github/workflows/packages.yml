@@ -135,23 +135,31 @@ jobs:
         run: |
           set -euo pipefail
           python3 -m pip install --user --quiet tomli-w
-          mkdir -p dist
+          mkdir -p dist dist-all
+
           find dist-all -type f -name '*.akg' -exec cp {} dist/ \;
           find dist-all -type f -name 'meta-*.jsonl' -exec sh -c 'cat "$1" >> dist/meta.jsonl' _ {} \;
-          # если meta.jsonl пуст, соберём его из имён файлов
+
+          if ! find dist -maxdepth 1 -type f -name '*.akg' | grep -q .; then
+            echo "::error::No .akg artifacts found. Check build jobs."
+            exit 1
+          fi
+
           if [ ! -s dist/meta.jsonl ]; then
             : > dist/meta.jsonl
             for f in dist/*.akg; do
-              [ -e "$f" ] || continue
-              base=$(basename "$f" .akg)          # <pkg>-<version>-<arch>
-              arch="${base##*-}"; rest="${base%-*}"
-              ver="${rest##*-}"; pkg="${rest%-*}"
+              base=$(basename "$f" .akg)
+              arch="${base##*-}"
+              rest="${base%-*}"
+              ver="${rest##*-}"
+              pkg="${rest%-*}"
               sha=$(sha256sum "$f" | awk '{print $1}')
               size=$(stat -c %s "$f")
               printf '{"package":"%s","arch":"%s","version":"%s","sha256":"%s","size":%s,"file":"%s"}\n' \
                 "$pkg" "$arch" "$ver" "$sha" "$size" "$f" >> dist/meta.jsonl
             done
           fi
+
           python3 scripts/publish-packages.py dist/meta.jsonl
 
       - name: Commit updated main.toml
