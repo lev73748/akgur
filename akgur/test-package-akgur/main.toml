@@ -22,3 +22,21 @@ url     = "https://github.com/lev73748/akgur/releases/download/test-package-akgu
 sha256  = "6a0b6261bd5844118b6bc81947f73f37ef0302530f6f6bea2b0ae1f415b83c7c"
 size    = 1621
 version = "1.0.2"
+
+[aarch64]
+url     = "https://github.com/lev73748/akgur/releases/download/test-package-akgur-1.0.2/test-package-akgur-1.0.2-aarch64.akg"
+sha256  = "759c4ee5f03da50373f8d4f49602c6f2a9b9677827c26bd92cf6883103f0be54"
+size    = 1701
+version = "1.0.2"
+
+[arm]
+url     = "https://github.com/lev73748/akgur/releases/download/test-package-akgur-1.0.2/test-package-akgur-1.0.2-arm.akg"
+sha256  = "8054a6c5539bcaa0aff023b3472130b055959cba9380d0c28a071d282ceda242"
+size    = 1561
+version = "1.0.2"
+
+[i686]
+url     = "https://github.com/lev73748/akgur/releases/download/test-package-akgur-1.0.2/test-package-akgur-1.0.2-i686.akg"
+sha256  = "0cfa0f2d2e294473847095da25bde2c29b97dcf4d84194619ad4942c389e7972"
+size    = 1622
+version = "1.0.2"
