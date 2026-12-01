@@ -105,14 +105,10 @@ jobs:
           while read -r pkg; do
             [ -z "$pkg" ] && continue
             echo "::group::Build $pkg for $ARCH"
-            docker run --rm --platform "$PLATFORM" \\
-              --privileged \\
-              -e ARCH="$ARCH" \\
-              -v "$PWD":/repo -w /repo \\
-              "$IMAGE" bash scripts/termux-ci.sh build "$pkg"
+            docker run --rm --platform "$PLATFORM" --privileged -e ARCH="$ARCH" -v "$PWD":/repo -w /repo "$IMAGE" bash scripts/termux-ci.sh build "$pkg"
             echo "::endgroup::"
           done < build-pkgs.txt
-          find output -maxdepth 1 -type f -name '*.akg' -exec cp {} dist/ \\
+          find output -maxdepth 1 -type f -name '*.akg' -exec cp {} dist/ \;
           ls -l dist/
 
       - name: Upload artifacts
