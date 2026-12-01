@@ -12,3 +12,27 @@ depends = []
 type = "rust"
 strip = true
 
+
+[aarch64]
+url     = "https://github.com/lev73748/akgur/releases/download/passgen-0.1.0/passgen-0.1.0-aarch64.akg"
+sha256  = "892c00c50f998a9b192334a424411e5286b723c9b097e3aac1f01dd2778c977a"
+size    = 146055
+version = "0.1.0"
+
+[arm]
+url     = "https://github.com/lev73748/akgur/releases/download/passgen-0.1.0/passgen-0.1.0-arm.akg"
+sha256  = "840588965f4dbaae085b3742bcd5a002d1f88e0d58e8aaf1c2d5a473a0d655d6"
+size    = 134117
+version = "0.1.0"
+
+[i686]
+url     = "https://github.com/lev73748/akgur/releases/download/passgen-0.1.0/passgen-0.1.0-i686.akg"
+sha256  = "a2ad9b7595883757622bd4dc562e31eb4e3835553d30f0d566757d351b9b5f27"
+size    = 168793
+version = "0.1.0"
+
+[x86_64]
+url     = "https://github.com/lev73748/akgur/releases/download/passgen-0.1.0/passgen-0.1.0-x86_64.akg"
+sha256  = "8755be44029277d4ddd68f74eb0ae2d17847271b19a9bd7037787fe08b30a102"
+size    = 152591
+version = "0.1.0"
