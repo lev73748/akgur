@@ -1,14 +1,15 @@
-
-name = "test-package-akgur"
-version = "1.0.2"
+name        = "test-package-akgur"
+version     = "1.0.2"
 description = "Simple C system test program for akgur"
-maintainer = "@lev73748"
-license = "MIT"
+maintainer  = "@lev73748"
+license     = "MIT"
 
 [build]
-type = "custom"
-source = "git+https://github.com/lev73748/test-package-akgur"
+type    = "custom"
+git     = "https://github.com/lev73748/test-package-akgur"
+build_depends = ["clang"]
+
 commands = [
-    "mkdir -p \"$AKG_DESTDIR/usr/bin\"",
-    "gcc -O2 -Wall -Wextra main.c -o \"$AKG_DESTDIR/usr/bin/test-package-akgur\""
+    'mkdir -p "$AKG_PKGDIR/bin"',
+    'cc -O2 -Wall -Wextra main.c -o "$AKG_PKGDIR/bin/test-package-akgur"'
 ]
