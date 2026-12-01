@@ -169,15 +169,19 @@ jobs:
           python3 scripts/publish-packages.py dist/meta.jsonl
 
       - name: Commit updated main.toml
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          git config user.name  "akgur CI"
+          git config user.name "akgur CI"
           git config user.email "actions@users.noreply.github.com"
-          if git diff --quiet -- akgur/; then
+
+          if ! git diff --quiet -- akgur/; then
+            git add akgur/
+            git commit -m "ci: update prebuilt arch tables [skip ci]"
+            git push
+          else
             echo "Nothing to commit"
-            exit 0
           fi
-          git add akgur/
-          git commit -m "ci: update prebuilt arch tables [skip ci]"
-          git push
+
           gh workflow run index.yml --ref main
