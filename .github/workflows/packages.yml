@@ -1,0 +1,170 @@
+name: packages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'akgur/**'
+      - 'scripts/**'
+      - '.github/workflows/packages.yml'
+  pull_request:
+    paths:
+      - 'akgur/**'
+      - 'scripts/**'
+      - '.github/workflows/packages.yml'
+  workflow_dispatch:
+    inputs:
+      packages:
+        description: "Space-separated package names (empty = changed)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: packages-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: aarch64, platform: linux/arm64,  runner: ubuntu-24.04-arm, image: termux/termux-docker:aarch64 }
+          - { arch: x86_64,  platform: linux/amd64,  runner: ubuntu-latest,    image: termux/termux-docker:x86_64 }
+          - { arch: arm,     platform: linux/arm/v7, runner: ubuntu-latest,    image: termux/termux-docker:arm }
+          - { arch: i686,    platform: linux/386,    runner: ubuntu-latest,    image: termux/termux-docker:i686 }
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+
+      - name: Determine packages to build
+        id: pkgs
+        env:
+          EVENT: ${{ github.event_name }}
+          MANUAL: ${{ github.event.inputs.packages }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" = "workflow_dispatch" ] && [ -n "$MANUAL" ]; then
+            printf '%s\n' $MANUAL | tr ' ' '\n' > pkgs.txt
+          elif [ "$EVENT" = "pull_request" ]; then
+            git fetch origin "${BASE_REF:-main}" 2>/dev/null || true
+            BASE="$(git merge-base "origin/${BASE_REF:-main}" HEAD)"
+            git diff --name-only "$BASE" HEAD \
+              | grep '^akgur/.*/main.toml$' | cut -d/ -f2 | sort -u > pkgs.txt || true
+          else
+            if [ -n "${BEFORE:-}" ] && [ "$BEFORE" != "0000000000000000000000000000000000000000" ] && git cat-file -e "$BEFORE" 2>/dev/null; then
+              OLD="$BEFORE"
+            else
+              OLD="HEAD~1"
+            fi
+            git diff --name-only "$OLD" HEAD \
+              | grep '^akgur/.*/main.toml$' | cut -d/ -f2 | sort -u > pkgs.txt || true
+          fi
+          : > build-pkgs.txt
+          while read -r p; do
+            [ -z "$p" ] && continue
+            [ -f "akgur/$p/main.toml" ] || continue
+            if grep -q '^\[build\]' "akgur/$p/main.toml"; then
+              echo "$p" >> build-pkgs.txt
+            else
+              echo "skip $p: no [build]"
+            fi
+          done < pkgs.txt
+          echo "Packages to build: $(tr '\n' ' ' < build-pkgs.txt)"
+
+      - name: Build in termux-docker
+        env:
+          IMAGE: ${{ matrix.image }}
+          PLATFORM: ${{ matrix.platform }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          [ -s build-pkgs.txt ] || { echo "Nothing to build for $ARCH."; exit 0; }
+          mkdir -p dist
+          while read -r pkg; do
+            [ -z "$pkg" ] && continue
+            echo "::group::Build $pkg for $ARCH"
+            docker run --rm --platform "$PLATFORM" \
+              --privileged \
+              -e ARCH="$ARCH" \
+              -v "$PWD":/repo -w /repo \
+              "$IMAGE" bash scripts/termux-ci.sh build "$pkg"
+            echo "::endgroup::"
+          done < build-pkgs.txt
+          # akgur-build.py кладёт готовые файлы в output/
+          if [ -d output ]; then
+            find output -maxdepth 1 -type f -name '*.akg' -exec cp {} dist/ \;
+          fi
+          ls -l dist/ || true
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist-${{ matrix.arch }}
+          path: dist/
+          if-no-files-found: ignore
+
+  upload:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Download artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: dist-all/
+
+      - name: Publish .akg and update main.toml
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          python3 -m pip install --user --quiet tomli-w
+          mkdir -p dist
+          find dist-all -type f -name '*.akg' -exec cp {} dist/ \;
+          find dist-all -type f -name 'meta-*.jsonl' -exec sh -c 'cat "$1" >> dist/meta.jsonl' _ {} \;
+          # если meta.jsonl пуст, соберём его из имён файлов
+          if [ ! -s dist/meta.jsonl ]; then
+            : > dist/meta.jsonl
+            for f in dist/*.akg; do
+              [ -e "$f" ] || continue
+              base=$(basename "$f" .akg)          # <pkg>-<version>-<arch>
+              arch="${base##*-}"; rest="${base%-*}"
+              ver="${rest##*-}"; pkg="${rest%-*}"
+              sha=$(sha256sum "$f" | awk '{print $1}')
+              size=$(stat -c %s "$f")
+              printf '{"package":"%s","arch":"%s","version":"%s","sha256":"%s","size":%s,"file":"%s"}\n' \
+                "$pkg" "$arch" "$ver" "$sha" "$size" "$f" >> dist/meta.jsonl
+            done
+          fi
+          python3 scripts/publish-packages.py dist/meta.jsonl
+
+      - name: Commit updated main.toml
+        run: |
+          set -euo pipefail
+          git config user.name  "akgur CI"
+          git config user.email "actions@users.noreply.github.com"
+          if git diff --quiet -- akgur/; then
+            echo "Nothing to commit"
+            exit 0
+          fi
+          git add akgur/
+          git commit -m "ci: update prebuilt arch tables [skip ci]"
+          git push
